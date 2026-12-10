@@ -27,6 +27,10 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "system/runstate.h"
+#include "pinesy/bridge.h"
+
+/* Set by pinesy_bridge_run() (system/pinesy-bridge.c), as in os-posix.c. */
+bool pinesy_bridge_embedded;
 
 static BOOL WINAPI qemu_ctrl_handler(DWORD type)
 {
@@ -49,7 +53,10 @@ static void os_undo_timer_resolution(void)
 
 void os_setup_early_signal_handling(void)
 {
-    SetConsoleCtrlHandler(qemu_ctrl_handler, TRUE);
+    /* Inside Pinesy, the host process owns the console control events. */
+    if (!pinesy_bridge_embedded) {
+        SetConsoleCtrlHandler(qemu_ctrl_handler, TRUE);
+    }
     timeGetDevCaps(&mm_tc, sizeof(mm_tc));
     timeBeginPeriod(mm_tc.wPeriodMin);
     atexit(os_undo_timer_resolution);
