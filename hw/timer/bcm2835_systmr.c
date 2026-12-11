@@ -54,6 +54,10 @@ static uint64_t bcm2835_systmr_read(void *opaque, hwaddr offset,
     case A_COUNTER_HIGH:
         /* Free running counter at 1MHz */
         r = qemu_clock_get_us(QEMU_CLOCK_VIRTUAL);
+        if (offset == A_COUNTER_LOW) {
+            s->last_read = r;
+            s->last_read_us = r;
+        }
         r >>= 8 * (offset - A_COUNTER_LOW);
         r &= UINT32_MAX;
         break;
@@ -93,6 +97,18 @@ static void bcm2835_systmr_write(void *opaque, hwaddr offset,
         now = qemu_clock_get_us(QEMU_CLOCK_VIRTUAL);
         /* Compare lower 32-bits of the free-running counter. */
         triggers_delay_us = value - now;
+        /*
+         * A guest sets a compare as the counter it last read plus a delay
+         * (Linux: CLO + delta, delta from 15 us). The virtual clock runs on
+         * while the vCPU waits, for the host or for the BQL, so the counter
+         * can pass the compare before the write lands, and the match would
+         * then come only when the counter wraps, 71 minutes later. On the
+         * hardware the write lands within the delay. A compare that the
+         * counter passed after the guest's last read is due now.
+         */
+        if ((uint32_t)(value - s->last_read) <= now - s->last_read_us) {
+            triggers_delay_us = 0;
+        }
         trace_bcm2835_systmr_run(index, triggers_delay_us);
         timer_mod(&s->tmr[index].timer, now + triggers_delay_us);
         break;

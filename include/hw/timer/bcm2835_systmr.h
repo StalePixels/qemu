@@ -37,6 +37,9 @@ struct BCM2835SystemTimerState {
         uint32_t compare[BCM2835_SYSTIMER_COUNT];
     } reg;
     BCM2835SystemTimerCompare tmr[BCM2835_SYSTIMER_COUNT];
+    /* The guest's last read of the counter's low word, and when it was */
+    uint32_t last_read;
+    uint64_t last_read_us;
 };
 
 #endif
