@@ -1,8 +1,9 @@
 /*
  * The Pinesy bridge: run QEMU inside another process.
  *
- * Pinesy (a MAME fork) links QEMU as a library and runs one machine on a
- * thread of its own. This file is the whole interface.
+ * Pinesy links QEMU as a library and runs one machine, on the thread that
+ * calls pinesy_bridge_run(): the process's first thread or another. This
+ * file is the whole interface.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */

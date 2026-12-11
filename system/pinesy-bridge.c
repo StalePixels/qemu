@@ -34,14 +34,21 @@ static void pinesy_bridge_vm_state(void *opaque, bool running, RunState state)
 int pinesy_bridge_run(int argc, char **argv)
 {
     int status;
+    bool registered;
 
     pinesy_bridge_embedded = true;
 
     /*
-     * Only the process's first thread is an RCU reader by default (rcu_init()
-     * in util/rcu.c). This thread runs QEMU's main loop, so register it too.
+     * This thread runs QEMU's main loop, so it must be an RCU reader. Only
+     * the process's first thread is one by default (rcu_init() in
+     * util/rcu.c), so register any other. A thread registered twice is in
+     * the reader list twice, which makes the list a loop: synchronize_rcu()
+     * can then walk it for ever, kicking the vCPU on every pass.
      */
-    rcu_register_thread();
+    registered = QLIST_IS_INSERTED(get_ptr_rcu_reader(), node);
+    if (!registered) {
+        rcu_register_thread();
+    }
 
     /* qemu_init() returns holding the BQL and the replay mutex. */
     qemu_init(argc, argv);
@@ -54,7 +61,9 @@ int pinesy_bridge_run(int argc, char **argv)
     qemu_cleanup(status);
     bql_unlock();
     replay_mutex_unlock();
-    rcu_unregister_thread();
+    if (!registered) {
+        rcu_unregister_thread();
+    }
 
     return status;
 }
